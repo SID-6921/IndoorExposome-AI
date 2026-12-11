@@ -26,7 +26,7 @@ def event_level_eval(df, alert_bool, horizon_min=45):
     for o in onset_idx:
         lo = o - horizon_min
         left = np.searchsorted(alert_idx, lo, side="left")
-        right = np.searchsorted(alert_idx, o, side="right")
+        right = np.searchsorted(alert_idx, o, side="left")  # strict: alert must fire BEFORE onset, not at it
         found = None
         for j in range(left, right):
             if not used[j]:

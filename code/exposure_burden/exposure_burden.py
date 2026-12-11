@@ -1,5 +1,5 @@
 import sys, os, pickle, json
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "lbnl_pipeline"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lbnl_pipeline"))
 import numpy as np
 from evaluate import consolidate_alerts
 
@@ -26,7 +26,7 @@ def per_episode_exposure(d, alert_bool, interval, horizon):
         E = above_excess[start:end+1].sum() * interval
 
         lo = o - horizon
-        cand = alert_idx[(alert_idx >= lo) & (alert_idx <= o)]
+        cand = alert_idx[(alert_idx >= lo) & (alert_idx < o)]
         cand = [a for a in cand if a not in used_alerts]
         detected = len(cand) > 0
         if detected:

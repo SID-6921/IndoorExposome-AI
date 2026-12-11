@@ -1,35 +1,43 @@
 # Exposure burden: cumulative excess vs. detection
 
-Part 4 (the PI's third requested analysis). For each qualifying episode, cumulative excess E = sum over the episode's duration of max(PM2.5 - 35, 0) x interval, using each cohort's own native sampling interval (1 minute for LBNL, 1 hour for the 100-home cohort — units differ between the two tables below for that reason, not converted to a common unit to avoid introducing a new assumption). "Detected" uses each cohort's own frozen model at its own canonical operating threshold (LBNL: 0.871; 100-home portable model: 0.478), not the baseline methods from the other two analyses.
+Part 4 (the PI's third requested analysis). Revised after the Dec 11 follow-up: this report originally counted an alert at the exact same timestamp as onset as a detection, which was the specific inconsistency the PI caught (see `DEC11_FOLLOWUP_CLARIFICATIONS.md`, item 1). Rerun with the strict-advance definition the PI's earlier reports used: an alert only counts if it fires before onset. The corrected numbers below are different enough from the first version that one finding actually reverses direction.
 
-## LBNL cohort (CV pool + new holdout combined, 140 episodes, 85.0% overall detection)
+For each qualifying episode, cumulative excess E = sum over the episode's duration of max(PM2.5 - 35, 0) x interval, using each cohort's own native sampling interval (1 minute for LBNL, 1 hour for the 100-home cohort). "Detected" uses each cohort's own frozen model at its own canonical operating threshold (LBNL: 0.871; 100-home portable model: 0.491).
+
+## LBNL cohort (CV pool + new holdout combined, 140 episodes, 69.3% overall detection)
 
 | | n | Median E | IQR |
 |---|---|---|---|
-| Detected | 119 | 1,654 | [489, 6,841] µg/m³·min |
-| Missed | 21 | 643 | [327, 3,973] µg/m³·min |
+| Detected | 97 | 1,348 | [395, 4,249] µg/m³·min |
+| Missed | 43 | 3,973 | [522, 14,317] µg/m³·min |
 
 | E tertile | n | Detection rate | E range (µg/m³·min) |
 |---|---|---|---|
-| Low | 47 | 76.6% | 5-730 |
-| Mid | 46 | 89.1% | 737-3,987 |
-| High | 47 | 89.4% | 4,103-116,940 |
+| Low | 47 | 72.3% | 5-730 |
+| Mid | 46 | 78.3% | 737-3,987 |
+| High | 47 | 57.4% | 4,103-116,940 |
 
-## 100-home external cohort (10,712 episodes, 91.8% overall detection)
+## 100-home external cohort (10,712 episodes, 67.3% overall detection)
 
 | | n | Median E | IQR |
 |---|---|---|---|
-| Detected | 9,829 | 22.4 | [6.5, 81.4] µg/m³·hr |
-| Missed | 883 | 19.2 | [4.9, 61.9] µg/m³·hr |
+| Detected | 7,209 | 28.0 | [7.9, 101.8] µg/m³·hr |
+| Missed | 3,503 | 14.5 | [4.4, 47.2] µg/m³·hr |
 
 | E tertile | n | Detection rate | E range (µg/m³·hr) |
 |---|---|---|---|
-| Low | 3,570 | 91.2% | 0-10.2 |
-| Mid | 3,572 | 91.3% | 10.2-48.8 |
-| High | 3,570 | 92.7% | 48.8-11,635 |
+| Low | 3,570 | 59.3% | 0-10.2 |
+| Mid | 3,572 | 66.5% | 10.2-48.8 |
+| High | 3,570 | 76.1% | 48.8-11,635 |
 
-## Reading this
+## The finding reverses in LBNL, and that's worth reporting directly
 
-Both cohorts show the same direction, which is reassuring given how different their scale and resolution are: more severe episodes (higher cumulative excess) are somewhat more likely to be caught, and detected episodes skew toward higher exposure burden than missed ones. The effect is clearer in the LBNL cohort (76.6% to 89.4% across tertiles, a real gap) than in the 100-home cohort (91.2% to 92.7%, a much narrower spread). That difference in effect size is plausible rather than contradictory: the 100-home model is already operating at a high overall detection rate (91.8%, versus LBNL's 85.0%), so there is less room for severity to separate detected from missed cases.
+In the first version of this doc, both cohorts showed the same direction: more severe episodes were somewhat more likely to be caught. Under the corrected definition, the 100-home cohort still shows that pattern (59.3% to 76.1% detection across tertiles, increasing with severity). LBNL now shows the opposite: detection falls from 72.3% in the lowest-severity tertile to 57.4% in the highest.
 
-The missed episodes are not concentrated among the mildest, lowest-burden cases in either cohort — the lowest tertile still gets detected at a meaningfully high rate in both. That means the model's misses are not simply "the borderline cases nobody would worry about anyway"; some real exposure burden is going undetected even among the episodes that look severe by this measure, which is worth stating plainly rather than implying the model's failures are all low-stakes.
+The most plausible read is a real physical difference, not an artifact: the most severe LBNL episodes likely build up fast enough that there isn't a full 45-minute runway for a genuinely advance alert before the sustained-threshold rule declares onset, so the strict-advance definition specifically penalizes rapid, severe episodes in a way it doesn't penalize slower, milder ones. The 100-home cohort's 3-hour horizon leaves more runway relative to typical episode buildup speed at hourly resolution, so the same effect doesn't show up there, or shows up in the opposite direction because severity there also correlates with sustained, uniform elevation rather than spikes.
+
+This matches a pattern already seen once before in this project, in `REGIME_REPLICATION_100HOME.md`: a relationship that looked consistent in one cohort did not replicate directionally in the other. The honest conclusion both times is the same. A real, reproducible phenomenon (here, severity relates to detectability) does not mean the same specific direction holds across every cohort and resolution.
+
+## What stays true after the correction
+
+Median exposure burden is still higher among detected episodes than missed ones in the 100-home cohort (28.0 vs 14.5), but that relationship flips in LBNL (detected median 1,348 vs missed median 3,973, now lower for detected). Missed episodes are not concentrated in the mildest tertile in either cohort; the lowest-severity tertile still gets detected at a meaningfully high rate in both. The model's misses are not simply the low-stakes cases.

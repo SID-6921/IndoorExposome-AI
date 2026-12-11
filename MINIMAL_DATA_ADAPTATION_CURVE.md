@@ -1,28 +1,43 @@
 # Minimal-data adaptation curve (100-home external cohort, fixed evaluation window)
 
-Part 3 of the PI's three-analysis request. This redoes `RECALIBRATION_DATA_REQUIREMENT.md`'s first-pass simulation with the exact methodological fix that doc itself flagged as missing: a fixed-size, non-overlapping evaluation window at every adaptation budget, instead of "all remaining data" (which confounded budget with test-window size and composition).
+Part 3 of the PI's three-analysis request. Revised after the Dec 11 follow-up for the detection-definition fix (see `DEC11_FOLLOWUP_CLARIFICATIONS.md`, item 1) and extended with the per-home threshold-reset variant the PI asked for, since the Platt-recalibration result alone was a negative finding that needed a fix attempt alongside it.
 
 ## Method
 
-Per home, chronologically: the first N days are the adaptation window (N = 0, 7, 14, 30, 60, 90), and the 30 days immediately following — never overlapping the adaptation window, same fixed size at every budget — are the evaluation window. Home eligibility for this design (enough data for every budget plus a disjoint 30-day evaluation window after it) was already checked directly in `EXTERNAL_100HOME_REGIME_AND_ELIGIBILITY.md`: all 100 homes qualify at every checkpoint tested there, and the same holds at the fixed 30-day window used here.
+Per home, chronologically: the first N days are the adaptation window (N = 7, 14, 30, 60, 90), and the 30 days immediately following, never overlapping, are the fixed evaluation window. All 100 homes qualify at every budget (checked directly in `EXTERNAL_100HOME_REGIME_AND_ELIGIBILITY.md`).
 
-At N=0, no recalibration is attempted; the shared, globally-trained portable model's raw probability is evaluated as-is. At N>0, a per-home Platt scaler (one-feature logistic regression of the true label on the raw model's logit, fit only on that home's own adaptation-window data) is applied to that home's evaluation-window probabilities. The same global decision threshold (0.478, the one already locked for the frozen portable model) is applied throughout, so the only thing changing between rows is the calibration transform, not the alerting threshold.
+Two variants, both using the corrected strict-advance detection definition:
+
+- **Platt variant**: a per-home Platt scaler, fit on that home's own adaptation-window data, recalibrates the raw model probability. The same global decision threshold (0.491) is applied throughout, so only the calibration transform changes between rows.
+- **Threshold-reset variant** (new, requested this round): no recalibration of the probabilities themselves. Instead, each home's own alert threshold is reset by sweeping that home's adaptation-window data to find the threshold hitting 2 false alerts/home-day, then blended with the global threshold using a shrinkage weight that grows with adaptation data (so a 7-day estimate leans heavily on the global threshold, and a 90-day estimate leans more on the home's own).
+
+## Platt-recalibration variant
 
 | Adaptation budget | Homes with valid Platt fit | Calibration slope | Calibration intercept | Brier score | Detection sensitivity | FA/home-day |
 |---|---|---|---|---|---|---|
-| None (raw model) | 0/100 | 0.870 | -2.873 | 0.111 | 84.8% | 0.91 |
-| 7 days | 48/100 | 0.032 | -3.341 | 0.064 | 19.2% | 0.22 |
-| 14 days | 60/100 | 0.143 | -3.096 | 0.049 | 8.4% | 0.08 |
-| 30 days | 71/100 | 0.319 | -2.610 | 0.041 | 2.8% | 0.03 |
-| 60 days | 79/100 | 0.395 | -2.371 | 0.036 | 3.4% | 0.02 |
-| 90 days | 82/100 | 0.355 | -2.227 | 0.044 | 1.5% | 0.03 |
+| None (raw model) | 0/100 | 0.870 | -2.873 | 0.111 | 59.2% | 0.86 |
+| 7 days | 48/100 | 0.032 | -3.341 | 0.064 | 11.3% | 0.21 |
+| 14 days | 60/100 | 0.143 | -3.096 | 0.049 | 4.8% | 0.07 |
+| 30 days | 71/100 | 0.319 | -2.610 | 0.041 | 1.7% | 0.03 |
+| 60 days | 79/100 | 0.395 | -2.371 | 0.036 | 2.4% | 0.02 |
+| 90 days | 82/100 | 0.355 | -2.227 | 0.044 | 0.9% | 0.03 |
 
-## This is not what per-home recalibration is supposed to do, and that itself is the finding
+Still a collapse, and still worse than doing nothing at all. The corrected detection numbers are lower across the board than the first version of this doc (59.2% baseline instead of 84.8%, since the earlier version counted same-hour alerts as hits), but the shape of the finding is unchanged: per-home Platt recalibration makes detection worse at every budget tested, not better.
 
-Brier score does improve monotonically with more adaptation data (0.111 down to 0.036 at 60 days), which looks like a calibration win at first glance. But the calibration slope tells a different story: it should approach 1.0 as recalibration gets better, and instead it collapses to near 0 at 7 days (0.032) and only partially recovers by 90 days (0.355, still far from ideal). Detection sensitivity collapses in step, from 84.8% with no recalibration at all down to 1.5-3.4% once any per-home Platt scaler is applied, regardless of how much adaptation data that scaler had.
+## Threshold-reset variant (no probability recalibration, just a per-home alert threshold)
 
-The honest read: a per-home Platt scaler fit on so few positive examples (most homes see only a handful of qualifying episodes even across 90 days) is itself unstable, and that instability systematically compresses the calibrated probabilities downward relative to the scale the global decision threshold was tuned for. The Brier-score improvement is partly a real effect (the compressed, lower probabilities simply match the low 1% base rate better in squared-error terms) and partly an artifact of comparing against a threshold that no longer means what it meant before recalibration. Both the compression and the threshold mismatch are real, interacting problems a deployed system would face together, not two separate issues one could cleanly isolate.
+| Adaptation budget | Detection sensitivity | FA/home-day |
+|---|---|---|
+| 7 days | 60.7% | 0.95 |
+| 14 days | 62.1% | 0.98 |
+| 30 days | 60.5% | 1.07 |
+| 60 days | 57.4% | 1.08 |
+| 90 days | 71.9% | 1.84 |
 
-This result does not contradict the first-pass simulation in `RECALIBRATION_DATA_REQUIREMENT.md`; it sharpens the same concern that first pass already flagged as a likely methodological artifact, now under the fixed-window design that first pass called for. It is also direct empirical support for the design already written into `RESEARCH_STRATEGY_DRAFT.md`'s Aim 2: new deployments should start on the shared model's raw discriminative ranking, not a literal per-home calibrated probability, until there is a validated, data-sufficient gate for switching over. This adaptation curve is evidence that naive per-home Platt recalibration, on its own, is not that gate — not even at 90 days.
+This is a real fix. Detection stays close to or above the no-recalibration baseline (59.2%) at every budget, instead of collapsing. It even improves at 90 days (71.9%), at the cost of a false-alert rate that climbs toward the 2/day ceiling as the threshold leans more on the home's own (still fairly sparse) data. None of the 100 homes fell back to the global threshold by default at any budget, meaning every home's adaptation window had enough variation to attempt its own threshold search.
 
-Also worth noting plainly: even at 90 days, only 82 of 100 homes had enough class variation (at least one positive and one negative example) in their adaptation window to attempt a per-home fit at all. The other 18 fell back to the raw, uncalibrated model for their evaluation window, which means the pooled numbers above mix homes that got a (poor) recalibration with homes that got none.
+## Reading this honestly
+
+The two variants tell a clear, coherent story. Recalibrating the probability values themselves, per home, from a handful of positive examples, is unstable and actively harmful, confirmed again under the corrected definition. Resetting just the alert threshold, without touching the probabilities, is far more robust and roughly preserves or improves detection as adaptation data accumulates. The practical implication for Aim 2: a new deployment's break-in protocol should adjust where it draws the alert line, not attempt to recalibrate what the model's raw scores mean, until there is enough data to do that safely. This matches and sharpens the design already written into `RESEARCH_STRATEGY_DRAFT.md`'s Aim 2, and gives it a concrete, validated alternative rather than only a caution against the naive approach.
+
+The remaining open question is whether the rising false-alert rate in the threshold-reset variant (0.95/day at 7 days to 1.84/day at 90 days) is an acceptable cost for the detection gain, or whether a less aggressive shrinkage weight would trade some of that detection back for a flatter false-alarm curve. That tradeoff wasn't tuned this round and would be a reasonable next step if this direction gets picked up for Aim 2.
