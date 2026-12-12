@@ -32,6 +32,18 @@ Clears the published benchmark (>=50% detection, <=2 FA/day) with a median lead 
 
 Note on the reactive-threshold row: its median lead of 3 hr looks high, but this reflects the small number of episodes it manages to catch (16%) rather than genuine advance warning; at hourly resolution an episode lasting several hours gets flagged on a later qualifying hour sometimes before an even-later onset-defining hour in a multi-peak run, which is a labeling edge case, not a real forecast.
 
+## AUROC and calibration at the canonical setting
+
+Requested directly since earlier project text cites AUROC 0.786. Computed fresh on this round's rebuilt model, pooled across all 100 homes and 2000 home-cluster bootstrap iterations:
+
+| Metric | Value | 95% CI |
+|---|---|---|
+| AUROC | 0.772 | [0.736, 0.800] |
+| Calibration slope | 0.837 | — |
+| Calibration intercept | -3.148 | — |
+
+Close to the earlier published 0.786 [0.752, 0.810], the closest match between this round's rebuild and the original published numbers anywhere in this project. A calibration slope of 0.837 (versus the ideal 1.0) means the raw model is mildly overconfident at the high end, consistent with the adaptation-curve finding that this model's probabilities are not safe to read as literal percentages without further work.
+
 ## Reading this honestly
 
 Unlike the LBNL holdout, there is no clear separation between methods here. All four non-reactive methods land within a few points of each other (76.6% to 81.9%), with overlapping confidence intervals. Persistence is nominally highest, not the frozen model. This should be reported plainly: on this larger, more statistically solid cohort, a sophisticated model does not demonstrate a clear advantage over simple forecasting baselines once compared at a shared, non-degenerate false-alarm budget. The earlier framing (matched to reactive threshold's near-zero false-alarm rate) made every method look weak in a way that obscured this; the corrected framing shows the methods are each catching a solid majority of episodes with real advance warning, they just aren't meaningfully different from each other in how they do it.
